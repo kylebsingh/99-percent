@@ -2,8 +2,6 @@ package com.ninetyninepercent;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
@@ -19,11 +17,36 @@ import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 
 /**
  * Adds percentage progress tooltips when hovering skill tiles or Total Level in the Skills tab.
- * Maps gameval {@link InterfaceID.Stats} component IDs to skills and exits early when the tab is hidden or not hovered.
+ * Exits early when the Skills tab is hidden or the cursor is outside its bounds.
  */
 public class NinetyNinePercentTooltipOverlay extends Overlay
 {
-	private static final Map<Integer, Skill> STATS_WIDGET_TO_SKILL = buildStatsWidgetMap();
+	private static final Map<Integer, Skill> STATS_WIDGET_TO_SKILL = Map.ofEntries(
+		Map.entry(InterfaceID.Stats.ATTACK, Skill.ATTACK),
+		Map.entry(InterfaceID.Stats.STRENGTH, Skill.STRENGTH),
+		Map.entry(InterfaceID.Stats.DEFENCE, Skill.DEFENCE),
+		Map.entry(InterfaceID.Stats.RANGED, Skill.RANGED),
+		Map.entry(InterfaceID.Stats.PRAYER, Skill.PRAYER),
+		Map.entry(InterfaceID.Stats.MAGIC, Skill.MAGIC),
+		Map.entry(InterfaceID.Stats.RUNECRAFT, Skill.RUNECRAFT),
+		Map.entry(InterfaceID.Stats.CONSTRUCTION, Skill.CONSTRUCTION),
+		Map.entry(InterfaceID.Stats.HITPOINTS, Skill.HITPOINTS),
+		Map.entry(InterfaceID.Stats.AGILITY, Skill.AGILITY),
+		Map.entry(InterfaceID.Stats.HERBLORE, Skill.HERBLORE),
+		Map.entry(InterfaceID.Stats.THIEVING, Skill.THIEVING),
+		Map.entry(InterfaceID.Stats.CRAFTING, Skill.CRAFTING),
+		Map.entry(InterfaceID.Stats.FLETCHING, Skill.FLETCHING),
+		Map.entry(InterfaceID.Stats.SLAYER, Skill.SLAYER),
+		Map.entry(InterfaceID.Stats.HUNTER, Skill.HUNTER),
+		Map.entry(InterfaceID.Stats.MINING, Skill.MINING),
+		Map.entry(InterfaceID.Stats.SMITHING, Skill.SMITHING),
+		Map.entry(InterfaceID.Stats.FISHING, Skill.FISHING),
+		Map.entry(InterfaceID.Stats.COOKING, Skill.COOKING),
+		Map.entry(InterfaceID.Stats.FIREMAKING, Skill.FIREMAKING),
+		Map.entry(InterfaceID.Stats.WOODCUTTING, Skill.WOODCUTTING),
+		Map.entry(InterfaceID.Stats.FARMING, Skill.FARMING),
+		Map.entry(InterfaceID.Stats.SAILING, Skill.SAILING)
+	);
 
 	private final Client client;
 	private final NinetyNinePercentConfig config;
@@ -50,25 +73,17 @@ public class NinetyNinePercentTooltipOverlay extends Overlay
 			return null;
 		}
 
-		Widget statsContainer = client.getWidget(InterfaceID.Stats.UNIVERSE);
-		if (statsContainer == null || statsContainer.isHidden())
-		{
-			return null;
-		}
-
 		Point mouse = client.getMouseCanvasPosition();
-		if (!statsContainer.getBounds().contains(mouse.getX(), mouse.getY()))
+		if (!isHovered(InterfaceID.Stats.UNIVERSE, mouse))
 		{
 			return null;
 		}
 
 		SkillProgress progress = computeHoveredProgress(mouse);
-		if (progress == null)
+		if (progress != null)
 		{
-			return null;
+			tooltipManager.add(new Tooltip(progress.formatTooltipText(config.decimalPlaces())));
 		}
-
-		tooltipManager.add(new Tooltip(progress.formatTooltipText(config.decimalPlaces())));
 		return null;
 	}
 
@@ -77,54 +92,22 @@ public class NinetyNinePercentTooltipOverlay extends Overlay
 		XpGoal goal = config.xpGoal();
 		for (Map.Entry<Integer, Skill> entry : STATS_WIDGET_TO_SKILL.entrySet())
 		{
-			Widget widget = client.getWidget(entry.getKey());
-			if (widget != null && !widget.isHidden() && widget.getBounds().contains(mouse.getX(), mouse.getY()))
+			if (isHovered(entry.getKey(), mouse))
 			{
 				Skill skill = entry.getValue();
 				return SkillProgress.forSkill(skill, client.getSkillExperience(skill), goal);
 			}
 		}
-
-		Widget totalWidget = client.getWidget(InterfaceID.Stats.TOTAL);
-		if (totalWidget != null && !totalWidget.isHidden() && totalWidget.getBounds().contains(mouse.getX(), mouse.getY()))
+		if (isHovered(InterfaceID.Stats.TOTAL, mouse))
 		{
-			Map<Skill, Integer> experiences = new EnumMap<>(Skill.class);
-			for (Skill tracked : SkillProgress.TRACKED_SKILLS)
-			{
-				experiences.put(tracked, client.getSkillExperience(tracked));
-			}
-			return SkillProgress.forOverall(experiences, goal);
+			return SkillProgress.forOverall(client::getSkillExperience, goal);
 		}
 		return null;
 	}
 
-	private static Map<Integer, Skill> buildStatsWidgetMap()
+	private boolean isHovered(int widgetId, Point mouse)
 	{
-		Map<Integer, Skill> map = new LinkedHashMap<>();
-		map.put(InterfaceID.Stats.ATTACK, Skill.ATTACK);
-		map.put(InterfaceID.Stats.STRENGTH, Skill.STRENGTH);
-		map.put(InterfaceID.Stats.DEFENCE, Skill.DEFENCE);
-		map.put(InterfaceID.Stats.RANGED, Skill.RANGED);
-		map.put(InterfaceID.Stats.PRAYER, Skill.PRAYER);
-		map.put(InterfaceID.Stats.MAGIC, Skill.MAGIC);
-		map.put(InterfaceID.Stats.RUNECRAFT, Skill.RUNECRAFT);
-		map.put(InterfaceID.Stats.CONSTRUCTION, Skill.CONSTRUCTION);
-		map.put(InterfaceID.Stats.HITPOINTS, Skill.HITPOINTS);
-		map.put(InterfaceID.Stats.AGILITY, Skill.AGILITY);
-		map.put(InterfaceID.Stats.HERBLORE, Skill.HERBLORE);
-		map.put(InterfaceID.Stats.THIEVING, Skill.THIEVING);
-		map.put(InterfaceID.Stats.CRAFTING, Skill.CRAFTING);
-		map.put(InterfaceID.Stats.FLETCHING, Skill.FLETCHING);
-		map.put(InterfaceID.Stats.SLAYER, Skill.SLAYER);
-		map.put(InterfaceID.Stats.HUNTER, Skill.HUNTER);
-		map.put(InterfaceID.Stats.MINING, Skill.MINING);
-		map.put(InterfaceID.Stats.SMITHING, Skill.SMITHING);
-		map.put(InterfaceID.Stats.FISHING, Skill.FISHING);
-		map.put(InterfaceID.Stats.COOKING, Skill.COOKING);
-		map.put(InterfaceID.Stats.FIREMAKING, Skill.FIREMAKING);
-		map.put(InterfaceID.Stats.WOODCUTTING, Skill.WOODCUTTING);
-		map.put(InterfaceID.Stats.FARMING, Skill.FARMING);
-		map.put(InterfaceID.Stats.SAILING, Skill.SAILING);
-		return map;
+		Widget widget = client.getWidget(widgetId);
+		return widget != null && !widget.isHidden() && widget.getBounds().contains(mouse.getX(), mouse.getY());
 	}
 }

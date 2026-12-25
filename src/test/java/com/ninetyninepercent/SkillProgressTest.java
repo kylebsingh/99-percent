@@ -117,6 +117,14 @@ public class SkillProgressTest
 			incomplete.formatTooltipText(2)
 		);
 		assertEquals("Mining: 100.00% to 99", complete.formatTooltipText(2));
+		assertEquals(
+			"<html>Mining: 50.00% to 99<br>XP: 6,517,253 / 13,034,431<br>Remaining: 6,517,178 XP</html>",
+			incomplete.formatHtmlTooltip(2)
+		);
+		assertEquals(
+			"<html>Mining: 100.00% to 99<br>XP: 13,034,431 / 13,034,431</html>",
+			complete.formatHtmlTooltip(2)
+		);
 	}
 
 	@Test

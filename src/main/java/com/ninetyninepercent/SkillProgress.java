@@ -8,14 +8,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import lombok.Value;
 import net.runelite.api.Skill;
 
 /**
  * Immutable progress snapshot toward an {@link XpGoal} for a single skill or overall total.
- * Owns XP clamping, per-skill capping for overall progress, and floor-rounded percentage formatting
- * so callers never show 100% before the target XP is actually reached.
+ * Owns XP clamping, per-skill capping for overall progress, and floor-rounded formatting.
  */
 @Value
 public class SkillProgress
@@ -53,12 +53,16 @@ public class SkillProgress
 
 	public static SkillProgress forOverall(Map<Skill, Integer> skillExperiences, XpGoal goal)
 	{
+		return forOverall(skill -> skillExperiences.getOrDefault(skill, 0), goal);
+	}
+
+	public static SkillProgress forOverall(ToIntFunction<Skill> xpLookup, XpGoal goal)
+	{
 		long targetPerSkill = goal.getTargetXp();
 		long cappedTotal = 0L;
 		for (Skill skill : TRACKED_SKILLS)
 		{
-			int rawXp = skillExperiences.getOrDefault(skill, 0);
-			long safeXp = Math.max(0L, rawXp);
+			long safeXp = Math.max(0L, xpLookup.applyAsInt(skill));
 			cappedTotal += Math.min(safeXp, targetPerSkill);
 		}
 		long totalTarget = goal.getTotalTargetXp(TRACKED_SKILLS.size());
@@ -81,20 +85,27 @@ public class SkillProgress
 		}
 
 		// Floor so a skill 1 XP shy of the goal never rounds up to 100%.
-		BigDecimal exact = BigDecimal.valueOf(Math.min(currentXp, targetXp))
+		return BigDecimal.valueOf(Math.min(currentXp, targetXp))
 			.multiply(BigDecimal.valueOf(100))
-			.divide(BigDecimal.valueOf(targetXp), scale, RoundingMode.DOWN);
-		return exact.toPlainString() + "%";
+			.divide(BigDecimal.valueOf(targetXp), scale, RoundingMode.DOWN)
+			.toPlainString() + "%";
 	}
 
 	public String formatTooltipText(int decimalPlaces)
 	{
 		String header = label + ": " + formatPercent(decimalPlaces) + " to " + goal.getShortLabel();
-		if (isComplete())
+		return isComplete() ? header : header + "</br>Remaining: " + formatXp(remainingXp) + " XP";
+	}
+
+	public String formatHtmlTooltip(int decimalPlaces)
+	{
+		String body = label + ": " + formatPercent(decimalPlaces) + " to " + goal.getShortLabel()
+			+ "<br>XP: " + formatXp(currentXp) + " / " + formatXp(targetXp);
+		if (!isComplete())
 		{
-			return header;
+			body += "<br>Remaining: " + formatXp(remainingXp) + " XP";
 		}
-		return header + "</br>Remaining: " + formatXp(remainingXp) + " XP";
+		return "<html>" + body + "</html>";
 	}
 
 	public static String formatXp(long xp)

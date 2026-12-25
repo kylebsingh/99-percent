@@ -1,7 +1,6 @@
 package com.ninetyninepercent;
 
 import com.google.inject.Provides;
-import java.awt.image.BufferedImage;
 import java.util.EnumMap;
 import java.util.Map;
 import javax.inject.Inject;
@@ -67,21 +66,15 @@ public class NinetyNinePercentPlugin extends Plugin
 		overlayManager.add(tooltipOverlay);
 
 		panel = new NinetyNinePercentPanel(skillIconManager);
-		BufferedImage icon = ImageUtil.loadImageResource(getClass(), "icon.png");
 		navButton = NavigationButton.builder()
 			.tooltip("99 Percent")
-			.icon(icon)
+			.icon(ImageUtil.loadImageResource(getClass(), "icon.png"))
 			.priority(5)
 			.panel(panel)
 			.build();
 
-		if (config.showSidebar())
-		{
-			clientToolbar.addNavigation(navButton);
-			navButtonAdded = true;
-		}
-
-		clientThread.invokeLater(this::refreshAllSkills);
+		setSidebarVisible(config.showSidebar());
+		clientThread.invokeLater(this::refreshPanel);
 		log.debug("99 Percent started");
 	}
 
@@ -89,11 +82,7 @@ public class NinetyNinePercentPlugin extends Plugin
 	protected void shutDown()
 	{
 		overlayManager.remove(tooltipOverlay);
-		if (navButtonAdded && navButton != null)
-		{
-			clientToolbar.removeNavigation(navButton);
-			navButtonAdded = false;
-		}
+		setSidebarVisible(false);
 		panel = null;
 		navButton = null;
 		log.debug("99 Percent stopped");
@@ -102,37 +91,19 @@ public class NinetyNinePercentPlugin extends Plugin
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (event.getGameState() == GameState.LOGGED_IN)
+		if (event.getGameState() == GameState.LOGGED_IN || event.getGameState() == GameState.LOGIN_SCREEN)
 		{
-			refreshAllSkills();
-		}
-		else if (event.getGameState() == GameState.LOGIN_SCREEN)
-		{
-			XpGoal goal = config.xpGoal();
-			int decimals = config.decimalPlaces();
-			NinetyNinePercentPanel targetPanel = panel;
-			if (targetPanel != null)
-			{
-				SwingUtilities.invokeLater(() -> targetPanel.showLoggedOut(goal, decimals));
-			}
+			refreshPanel();
 		}
 	}
 
 	@Subscribe
 	public void onStatChanged(StatChanged event)
 	{
-		Skill skill = event.getSkill();
-		if (!SkillProgress.isTrackedSkill(skill) || panel == null)
+		if (SkillProgress.isTrackedSkill(event.getSkill()))
 		{
-			return;
+			refreshPanel();
 		}
-
-		Map<Skill, Integer> snapshot = snapshotExperiences();
-		XpGoal goal = config.xpGoal();
-		int decimals = config.decimalPlaces();
-		int xp = event.getXp();
-		NinetyNinePercentPanel targetPanel = panel;
-		SwingUtilities.invokeLater(() -> targetPanel.updateSkill(skill, xp, snapshot, goal, decimals));
 	}
 
 	@Subscribe
@@ -143,24 +114,31 @@ public class NinetyNinePercentPlugin extends Plugin
 			return;
 		}
 
-		if ("showSidebar".equals(event.getKey()) && navButton != null)
+		if ("showSidebar".equals(event.getKey()))
 		{
-			if (config.showSidebar() && !navButtonAdded)
-			{
-				clientToolbar.addNavigation(navButton);
-				navButtonAdded = true;
-			}
-			else if (!config.showSidebar() && navButtonAdded)
-			{
-				clientToolbar.removeNavigation(navButton);
-				navButtonAdded = false;
-			}
+			setSidebarVisible(config.showSidebar());
 		}
-
-		clientThread.invokeLater(this::refreshAllSkills);
+		clientThread.invokeLater(this::refreshPanel);
 	}
 
-	private void refreshAllSkills()
+	private void setSidebarVisible(boolean visible)
+	{
+		if (navButton == null || visible == navButtonAdded)
+		{
+			return;
+		}
+		if (visible)
+		{
+			clientToolbar.addNavigation(navButton);
+		}
+		else
+		{
+			clientToolbar.removeNavigation(navButton);
+		}
+		navButtonAdded = visible;
+	}
+
+	private void refreshPanel()
 	{
 		NinetyNinePercentPanel targetPanel = panel;
 		if (targetPanel == null)
@@ -176,18 +154,12 @@ public class NinetyNinePercentPlugin extends Plugin
 			return;
 		}
 
-		Map<Skill, Integer> snapshot = snapshotExperiences();
-		SwingUtilities.invokeLater(() -> targetPanel.updateAll(snapshot, goal, decimals));
-	}
-
-	private Map<Skill, Integer> snapshotExperiences()
-	{
 		Map<Skill, Integer> snapshot = new EnumMap<>(Skill.class);
 		for (Skill skill : SkillProgress.TRACKED_SKILLS)
 		{
 			snapshot.put(skill, client.getSkillExperience(skill));
 		}
-		return snapshot;
+		SwingUtilities.invokeLater(() -> targetPanel.update(snapshot, goal, decimals));
 	}
 
 	@Provides
