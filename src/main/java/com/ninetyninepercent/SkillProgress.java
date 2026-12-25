@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import lombok.Value;
 import net.runelite.api.Skill;
@@ -53,16 +52,11 @@ public class SkillProgress
 
 	public static SkillProgress forOverall(Map<Skill, Integer> skillExperiences, XpGoal goal)
 	{
-		return forOverall(skill -> skillExperiences.getOrDefault(skill, 0), goal);
-	}
-
-	public static SkillProgress forOverall(ToIntFunction<Skill> xpLookup, XpGoal goal)
-	{
 		long targetPerSkill = goal.getTargetXp();
 		long cappedTotal = 0L;
 		for (Skill skill : TRACKED_SKILLS)
 		{
-			long safeXp = Math.max(0L, xpLookup.applyAsInt(skill));
+			long safeXp = Math.max(0L, skillExperiences.getOrDefault(skill, 0));
 			cappedTotal += Math.min(safeXp, targetPerSkill);
 		}
 		long totalTarget = goal.getTotalTargetXp(TRACKED_SKILLS.size());
@@ -89,12 +83,6 @@ public class SkillProgress
 			.multiply(BigDecimal.valueOf(100))
 			.divide(BigDecimal.valueOf(targetXp), scale, RoundingMode.DOWN)
 			.toPlainString() + "%";
-	}
-
-	public String formatTooltipText(int decimalPlaces)
-	{
-		String header = label + ": " + formatPercent(decimalPlaces) + " to " + goal.getShortLabel();
-		return isComplete() ? header : header + "</br>Remaining: " + formatXp(remainingXp) + " XP";
 	}
 
 	public String formatHtmlTooltip(int decimalPlaces)

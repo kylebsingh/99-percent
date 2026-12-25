@@ -107,16 +107,11 @@ public class SkillProgressTest
 	}
 
 	@Test
-	public void tooltipFormattingShowsRemainingOnlyWhenIncomplete()
+	public void htmlTooltipShowsRemainingOnlyWhenIncomplete()
 	{
 		SkillProgress incomplete = SkillProgress.forSkill(Skill.MINING, XP_FOR_92, XpGoal.LEVEL_99);
 		SkillProgress complete = SkillProgress.forSkill(Skill.MINING, XP_FOR_99, XpGoal.LEVEL_99);
 
-		assertEquals(
-			"Mining: 50.00% to 99</br>Remaining: 6,517,178 XP",
-			incomplete.formatTooltipText(2)
-		);
-		assertEquals("Mining: 100.00% to 99", complete.formatTooltipText(2));
 		assertEquals(
 			"<html>Mining: 50.00% to 99<br>XP: 6,517,253 / 13,034,431<br>Remaining: 6,517,178 XP</html>",
 			incomplete.formatHtmlTooltip(2)

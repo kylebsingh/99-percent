@@ -1,18 +1,21 @@
 # 99 Percent
 
-A RuneLite plugin that displays your percentage progress toward level 99 (13,034,431 XP) or 200,000,000 XP.
+Displays your percentage progress toward level 99 (13,034,431 XP) or 200,000,000 XP in a RuneLite sidebar panel.
+
+## Preview
+
+| Level 99 Goal | 200M XP Goal |
+| :---: | :---: |
+| ![99 Percent sidebar - Level 99 goal](docs/sidebar-99.png) | ![99 Percent sidebar - 200M XP goal](docs/sidebar-200m.png) |
 
 ## Features
 
-- **Skill Tab Hover Tooltips**: Hover over any skill (or Total Level) in the Skills tab to see your percentage progress and remaining XP toward the selected goal.
-- **Sidebar Panel**: View overall completion and per-skill progress bars for all skills in one place.
-- **Configurable Goal & Precision**: Switch between **Level 99** and **200M XP**, configure decimal places (0-4), and toggle the tooltip or sidebar independently.
+- **Overall & per-skill progress**: Tracks total completion (with each skill capped at the selected goal) and every skill individually.
+- **Level 99 or 200M XP**: Switch between `13,034,431` XP and `200,000,000` XP goals in plugin settings.
+- **Exact completion**: Percentages round down so a skill 1 XP shy of the goal never shows `100%`.
+- **Hover details**: Hover any skill row or the overall bar to view exact XP and remaining XP.
 
-## Development
+## Configuration
 
-```bash
-./gradlew test
-./gradlew run
-```
-
-See the RuneLite wiki on [Using Jagex Accounts](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts) to log into the development client.
+- **Goal**: `Level 99` (default) or `200M XP`
+- **Decimal Places**: `0` to `4` (default `2`)

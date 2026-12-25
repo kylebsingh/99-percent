@@ -7,7 +7,7 @@ import net.runelite.client.config.Range;
 
 /**
  * User configuration for the 99 Percent plugin.
- * Controls the target XP milestone, decimal precision, and which display surfaces are enabled.
+ * Controls the target XP milestone and decimal precision shown in the sidebar panel.
  */
 @ConfigGroup(NinetyNinePercentConfig.GROUP)
 public interface NinetyNinePercentConfig extends Config
@@ -38,27 +38,5 @@ public interface NinetyNinePercentConfig extends Config
 	default int decimalPlaces()
 	{
 		return 2;
-	}
-
-	@ConfigItem(
-		keyName = "showTooltip",
-		name = "Show Skill Tooltip",
-		description = "Display progress percentage when hovering a skill in the Skills tab",
-		position = 2
-	)
-	default boolean showTooltip()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "showSidebar",
-		name = "Show Sidebar Panel",
-		description = "Display the 99 Percent progress overview in the RuneLite sidebar",
-		position = 3
-	)
-	default boolean showSidebar()
-	{
-		return true;
 	}
 }
