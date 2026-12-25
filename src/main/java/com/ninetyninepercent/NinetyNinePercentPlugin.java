@@ -44,6 +44,9 @@ public class NinetyNinePercentPlugin extends Plugin
 	private ClientToolbar clientToolbar;
 
 	@Inject
+	private ConfigManager configManager;
+
+	@Inject
 	private SkillIconManager skillIconManager;
 
 	@Inject
@@ -55,7 +58,10 @@ public class NinetyNinePercentPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		panel = new NinetyNinePercentPanel(skillIconManager);
+		panel = new NinetyNinePercentPanel(
+			skillIconManager,
+			order -> configManager.setConfiguration(NinetyNinePercentConfig.GROUP, NinetyNinePercentConfig.SORT_ORDER_KEY, order)
+		);
 		navButton = NavigationButton.builder()
 			.tooltip("99 Percent")
 			.icon(ImageUtil.loadImageResource(getClass(), "icon.png"))
@@ -117,9 +123,10 @@ public class NinetyNinePercentPlugin extends Plugin
 
 		XpGoal goal = config.xpGoal();
 		int decimals = config.decimalPlaces();
+		SkillSortOrder sortOrder = config.sortOrder();
 		if (client.getGameState() != GameState.LOGGED_IN)
 		{
-			SwingUtilities.invokeLater(() -> targetPanel.showLoggedOut(goal, decimals));
+			SwingUtilities.invokeLater(() -> targetPanel.showLoggedOut(goal, decimals, sortOrder));
 			return;
 		}
 
@@ -128,7 +135,7 @@ public class NinetyNinePercentPlugin extends Plugin
 		{
 			snapshot.put(skill, client.getSkillExperience(skill));
 		}
-		SwingUtilities.invokeLater(() -> targetPanel.update(snapshot, goal, decimals));
+		SwingUtilities.invokeLater(() -> targetPanel.update(snapshot, goal, decimals, sortOrder));
 	}
 
 	@Provides
