@@ -52,7 +52,7 @@ public class NinetyNinePercentPlugin extends Plugin
 	@Inject
 	private NinetyNinePercentConfig config;
 
-	private NinetyNinePercentPanel panel;
+	private volatile NinetyNinePercentPanel panel;
 	private NavigationButton navButton;
 
 	@Override
@@ -60,7 +60,16 @@ public class NinetyNinePercentPlugin extends Plugin
 	{
 		panel = new NinetyNinePercentPanel(
 			skillIconManager,
-			order -> configManager.setConfiguration(NinetyNinePercentConfig.GROUP, NinetyNinePercentConfig.SORT_ORDER_KEY, order)
+			order -> {
+				if (panel != null)
+				{
+					configManager.setConfiguration(
+						NinetyNinePercentConfig.GROUP,
+						NinetyNinePercentConfig.SORT_ORDER_KEY,
+						order
+					);
+				}
+			}
 		);
 		navButton = NavigationButton.builder()
 			.tooltip("99 Percent")
@@ -70,7 +79,7 @@ public class NinetyNinePercentPlugin extends Plugin
 			.build();
 
 		clientToolbar.addNavigation(navButton);
-		clientThread.invokeLater(this::refreshPanel);
+		scheduleRefresh();
 		log.debug("99 Percent started");
 	}
 
@@ -81,7 +90,19 @@ public class NinetyNinePercentPlugin extends Plugin
 		{
 			clientToolbar.removeNavigation(navButton);
 		}
+		NinetyNinePercentPanel activePanel = panel;
 		panel = null;
+		if (activePanel != null)
+		{
+			if (SwingUtilities.isEventDispatchThread())
+			{
+				activePanel.dispose();
+			}
+			else
+			{
+				SwingUtilities.invokeLater(activePanel::dispose);
+			}
+		}
 		navButton = null;
 		log.debug("99 Percent stopped");
 	}
@@ -91,7 +112,7 @@ public class NinetyNinePercentPlugin extends Plugin
 	{
 		if (event.getGameState() == GameState.LOGGED_IN || event.getGameState() == GameState.LOGIN_SCREEN)
 		{
-			refreshPanel();
+			refreshPanel(panel);
 		}
 	}
 
@@ -100,7 +121,7 @@ public class NinetyNinePercentPlugin extends Plugin
 	{
 		if (SkillProgress.isTrackedSkill(event.getSkill()))
 		{
-			refreshPanel();
+			refreshPanel(panel);
 		}
 	}
 
@@ -109,14 +130,22 @@ public class NinetyNinePercentPlugin extends Plugin
 	{
 		if (NinetyNinePercentConfig.GROUP.equals(event.getGroup()))
 		{
-			clientThread.invokeLater(this::refreshPanel);
+			scheduleRefresh();
 		}
 	}
 
-	private void refreshPanel()
+	private void scheduleRefresh()
 	{
 		NinetyNinePercentPanel targetPanel = panel;
-		if (targetPanel == null)
+		if (targetPanel != null)
+		{
+			clientThread.invokeLater(() -> refreshPanel(targetPanel));
+		}
+	}
+
+	private void refreshPanel(NinetyNinePercentPanel targetPanel)
+	{
+		if (targetPanel == null || panel != targetPanel)
 		{
 			return;
 		}
@@ -124,9 +153,14 @@ public class NinetyNinePercentPlugin extends Plugin
 		XpGoal goal = config.xpGoal();
 		int decimals = config.decimalPlaces();
 		SkillSortOrder sortOrder = config.sortOrder();
-		if (client.getGameState() != GameState.LOGGED_IN)
+		if (!isSessionActive(client.getGameState()))
 		{
-			SwingUtilities.invokeLater(() -> targetPanel.showLoggedOut(goal, decimals, sortOrder));
+			SwingUtilities.invokeLater(() -> {
+				if (panel == targetPanel)
+				{
+					targetPanel.showLoggedOut(goal, decimals, sortOrder);
+				}
+			});
 			return;
 		}
 
@@ -135,7 +169,20 @@ public class NinetyNinePercentPlugin extends Plugin
 		{
 			snapshot.put(skill, client.getSkillExperience(skill));
 		}
-		SwingUtilities.invokeLater(() -> targetPanel.update(snapshot, goal, decimals, sortOrder));
+		SwingUtilities.invokeLater(() -> {
+			if (panel == targetPanel)
+			{
+				targetPanel.update(snapshot, goal, decimals, sortOrder);
+			}
+		});
+	}
+
+	private static boolean isSessionActive(GameState state)
+	{
+		return state == GameState.LOGGED_IN
+			|| state == GameState.LOADING
+			|| state == GameState.HOPPING
+			|| state == GameState.CONNECTION_LOST;
 	}
 
 	@Provides

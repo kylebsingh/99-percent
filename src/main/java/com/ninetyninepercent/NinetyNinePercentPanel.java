@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -14,6 +15,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
@@ -44,6 +46,7 @@ public class NinetyNinePercentPanel extends PluginPanel
 	private final JPanel listPanel = new JPanel(new GridLayout(0, 1, 0, 3));
 	private final Map<Skill, SkillRow> skillRows = new EnumMap<>(Skill.class);
 
+	private final ActionListener sortListener;
 	private List<Skill> displayedOrder = new ArrayList<>();
 	private boolean syncingSort;
 
@@ -53,24 +56,24 @@ public class NinetyNinePercentPanel extends PluginPanel
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 
+		sortListener = e -> {
+			SkillSortOrder selected = sortCombo.getItemAt(sortCombo.getSelectedIndex());
+			if (!syncingSort && selected != null)
+			{
+				onSortSelected.accept(selected);
+			}
+		};
 		sortCombo.setFont(FontManager.getRunescapeSmallFont());
 		sortCombo.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		sortCombo.setForeground(Color.WHITE);
 		sortCombo.setFocusable(false);
 		sortCombo.setToolTipText("Sort skills");
-		sortCombo.addActionListener(e -> {
-			if (!syncingSort && sortCombo.getSelectedItem() instanceof SkillSortOrder)
-			{
-				onSortSelected.accept((SkillSortOrder) sortCombo.getSelectedItem());
-			}
-		});
+		sortCombo.addActionListener(sortListener);
 
-		JPanel topContainer = new JPanel();
-		topContainer.setLayout(new BoxLayout(topContainer, BoxLayout.Y_AXIS));
+		JPanel topContainer = new JPanel(new BorderLayout(0, 6));
 		topContainer.setOpaque(false);
-		topContainer.add(buildHeaderPanel());
-		topContainer.add(Box.createVerticalStrut(6));
-		topContainer.add(buildSkillsToolbar());
+		topContainer.add(buildHeaderPanel(), BorderLayout.CENTER);
+		topContainer.add(buildSkillsToolbar(), BorderLayout.SOUTH);
 
 		add(topContainer, BorderLayout.NORTH);
 		add(buildSkillsListPanel(skillIconManager), BorderLayout.CENTER);
@@ -83,9 +86,12 @@ public class NinetyNinePercentPanel extends PluginPanel
 		titleLabel.setForeground(Color.WHITE);
 		titleLabel.setAlignmentX(LEFT_ALIGNMENT);
 
-		JPanel divider = new JPanel();
+		JPanel divider = new JPanel(null);
 		divider.setOpaque(false);
+		divider.setAlignmentX(LEFT_ALIGNMENT);
 		divider.setBorder(new MatteBorder(1, 0, 0, 0, ColorScheme.MEDIUM_GRAY_COLOR));
+		divider.setMinimumSize(new Dimension(0, 1));
+		divider.setPreferredSize(new Dimension(0, 1));
 		divider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
 
 		JPanel header = new JPanel();
@@ -93,11 +99,11 @@ public class NinetyNinePercentPanel extends PluginPanel
 		header.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		header.setBorder(new EmptyBorder(8, 8, 8, 8));
 		header.add(titleLabel);
-		header.add(Box.createVerticalStrut(6));
+		header.add(verticalStrut(6));
 		header.add(all99sBar);
-		header.add(Box.createVerticalStrut(6));
+		header.add(verticalStrut(6));
 		header.add(divider);
-		header.add(Box.createVerticalStrut(6));
+		header.add(verticalStrut(6));
 		header.add(all200mBar);
 		return header;
 	}
@@ -134,29 +140,24 @@ public class NinetyNinePercentPanel extends PluginPanel
 		syncSortDropdown(sortOrder);
 		skillsHeaderLabel.setText("Skills (" + goal.getDisplayName() + ")");
 
-		Map<Skill, SkillProgress> progressBySkill = new EnumMap<>(Skill.class);
-		int completed99 = 0;
-		int completed200m = 0;
 		for (Skill skill : SkillProgress.TRACKED_SKILLS)
 		{
 			int xp = skillExperiences.getOrDefault(skill, 0);
-			if (xp >= XpGoal.LEVEL_99.getTargetXp())
-			{
-				completed99++;
-			}
-			if (xp >= XpGoal.MAX_200M.getTargetXp())
-			{
-				completed200m++;
-			}
-			SkillProgress progress = SkillProgress.forSkill(skill, xp, goal);
-			progressBySkill.put(skill, progress);
-			skillRows.get(skill).update(progress, decimalPlaces);
+			skillRows.get(skill).update(SkillProgress.forSkill(skill, xp, goal), decimalPlaces);
 		}
 
-		applySkillOrder(sortOrder.sort(progressBySkill));
+		applySkillOrder(sortOrder.sort(skillExperiences));
 
-		all99sBar.update(SkillProgress.forOverall(skillExperiences, XpGoal.LEVEL_99), completed99, decimalPlaces);
-		all200mBar.update(SkillProgress.forOverall(skillExperiences, XpGoal.MAX_200M), completed200m, decimalPlaces);
+		all99sBar.update(
+			SkillProgress.forOverall(skillExperiences, XpGoal.LEVEL_99),
+			SkillProgress.countCompleted(skillExperiences, XpGoal.LEVEL_99),
+			decimalPlaces
+		);
+		all200mBar.update(
+			SkillProgress.forOverall(skillExperiences, XpGoal.MAX_200M),
+			SkillProgress.countCompleted(skillExperiences, XpGoal.MAX_200M),
+			decimalPlaces
+		);
 	}
 
 	public void showLoggedOut(XpGoal goal, int decimalPlaces, SkillSortOrder sortOrder)
@@ -171,6 +172,11 @@ public class NinetyNinePercentPanel extends PluginPanel
 			row.reset(decimalPlaces);
 		}
 		applySkillOrder(SkillProgress.TRACKED_SKILLS);
+	}
+
+	public void dispose()
+	{
+		sortCombo.removeActionListener(sortListener);
 	}
 
 	private void syncSortDropdown(SkillSortOrder sortOrder)
@@ -233,20 +239,21 @@ public class NinetyNinePercentPanel extends PluginPanel
 		return bar;
 	}
 
-	private static int toBarValue(SkillProgress progress)
+	private static JComponent verticalStrut(int height)
 	{
-		return (int) Math.round((progress.getPercentage() / 100.0) * PROGRESS_BAR_SCALE);
+		Dimension size = new Dimension(0, height);
+		Box.Filler strut = new Box.Filler(size, size, new Dimension(Short.MAX_VALUE, height));
+		strut.setAlignmentX(LEFT_ALIGNMENT);
+		return strut;
 	}
 
 	private static final class OverallBarBlock extends JPanel
 	{
-		private final Color accentColor;
 		private final JLabel statsLabel = rightAlignedLabel(Color.WHITE);
 		private final ProgressBar bar = createProgressBar(10);
 
 		OverallBarBlock(String title, Color accentColor)
 		{
-			this.accentColor = accentColor;
 			setLayout(new BorderLayout(0, 3));
 			setOpaque(false);
 			setAlignmentX(LEFT_ALIGNMENT);
@@ -262,12 +269,10 @@ public class NinetyNinePercentPanel extends PluginPanel
 
 		void update(SkillProgress overall, int completedCount, int decimalPlaces)
 		{
-			statsLabel.setText(
-				overall.formatPercent(decimalPlaces) + " (" + completedCount + "/" + SkillProgress.TRACKED_SKILLS.size() + ")"
-			);
+			String count = "(" + completedCount + "/" + SkillProgress.TRACKED_SKILLS.size() + ")";
+			statsLabel.setText(overall.formatPercent(decimalPlaces) + " " + count);
 			statsLabel.setForeground(overall.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : Color.WHITE);
-			bar.setValue(toBarValue(overall));
-			bar.setForeground(overall.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : accentColor);
+			bar.setValue(overall.toBarValue(PROGRESS_BAR_SCALE));
 			String tooltip = overall.formatHtmlTooltip(decimalPlaces);
 			setToolTipText(tooltip);
 			bar.setToolTipText(tooltip);
@@ -278,7 +283,6 @@ public class NinetyNinePercentPanel extends PluginPanel
 			statsLabel.setText("--");
 			statsLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 			bar.setValue(0);
-			bar.setForeground(accentColor);
 			setToolTipText("Log in to view overall progress");
 			bar.setToolTipText("Log in to view overall progress");
 		}
@@ -318,7 +322,7 @@ public class NinetyNinePercentPanel extends PluginPanel
 			percentLabel.setForeground(
 				progress.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : Color.WHITE
 			);
-			progressBar.setValue(toBarValue(progress));
+			progressBar.setValue(progress.toBarValue(PROGRESS_BAR_SCALE));
 			progressBar.setForeground(
 				progress.isComplete() ? ColorScheme.PROGRESS_COMPLETE_COLOR : SkillColor.find(skill).getColor()
 			);

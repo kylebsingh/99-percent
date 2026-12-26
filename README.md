@@ -10,7 +10,7 @@ Displays your percentage progress toward level 99 (13,034,431 XP) or 200,000,000
 
 ## Features
 
-- **Dual overall bars**: Shows total progress toward **All 99s** (orange, each skill capped at 13,034,431 XP) and **200M All** (blue, each skill capped at 200,000,000 XP) side-by-side at the top of the panel.
+- **Dual overall bars**: Shows total progress toward **All 99s** (orange, each skill capped at 13,034,431 XP) and **200M All** (blue, each skill capped at 200,000,000 XP) stacked at the top of the panel.
 - **Sortable skill list**: Switch between **Original** skill order and **Most XP** (most to least XP, breaking ties by original order) directly from the sidebar or plugin settings.
 - **Exact completion**: Percentages round down so a skill 1 XP shy of the goal never shows `100%`.
 - **Hover details**: Hover any skill row or overall bar to view exact XP and remaining XP.

@@ -130,4 +130,42 @@ public class SkillProgressTest
 		assertEquals("50%", progress.formatPercent(-2));
 		assertEquals("50.0002%", progress.formatPercent(10));
 	}
+
+	@Test
+	public void barValueFloorsIncompleteProgressBelowFullScale()
+	{
+		SkillProgress zero = SkillProgress.forSkill(Skill.ATTACK, 0, XpGoal.LEVEL_99);
+		SkillProgress shy99 = SkillProgress.forSkill(Skill.SLAYER, XP_FOR_99 - 1, XpGoal.LEVEL_99);
+		SkillProgress shy200m = SkillProgress.forSkill(Skill.FARMING, XP_FOR_200M - 10_000, XpGoal.MAX_200M);
+		SkillProgress complete99 = SkillProgress.forSkill(Skill.SLAYER, XP_FOR_99, XpGoal.LEVEL_99);
+
+		Map<Skill, Integer> nearlyAll200m = new EnumMap<>(Skill.class);
+		for (Skill skill : SkillProgress.TRACKED_SKILLS)
+		{
+			nearlyAll200m.put(skill, XP_FOR_200M);
+		}
+		nearlyAll200m.put(Skill.ATTACK, XP_FOR_200M - 1);
+		SkillProgress overallShy200m = SkillProgress.forOverall(nearlyAll200m, XpGoal.MAX_200M);
+
+		assertEquals(0, zero.toBarValue(10_000));
+		assertEquals(0, shy99.toBarValue(0));
+		assertEquals(0, shy99.toBarValue(-10));
+		assertEquals(9_999, shy99.toBarValue(10_000));
+		assertEquals(9_999, shy200m.toBarValue(10_000));
+		assertEquals(10_000, complete99.toBarValue(10_000));
+		assertEquals(Integer.MAX_VALUE - 1, overallShy200m.toBarValue(Integer.MAX_VALUE));
+	}
+
+	@Test
+	public void countCompletedCountsSkillsAtOrAboveGoal()
+	{
+		Map<Skill, Integer> xp = new EnumMap<>(Skill.class);
+		xp.put(Skill.ATTACK, XP_FOR_99 - 1);
+		xp.put(Skill.STRENGTH, XP_FOR_99);
+		xp.put(Skill.FARMING, XP_FOR_200M);
+
+		assertEquals(2, SkillProgress.countCompleted(xp, XpGoal.LEVEL_99));
+		assertEquals(1, SkillProgress.countCompleted(xp, XpGoal.MAX_200M));
+		assertEquals(0, SkillProgress.countCompleted(Collections.emptyMap(), XpGoal.LEVEL_99));
+	}
 }

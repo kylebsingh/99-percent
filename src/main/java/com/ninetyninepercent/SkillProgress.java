@@ -1,6 +1,7 @@
 package com.ninetyninepercent;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.Arrays;
@@ -33,7 +34,6 @@ public class SkillProgress
 	long currentXp;
 	long targetXp;
 	long remainingXp;
-	double percentage;
 
 	public static boolean isTrackedSkill(Skill skill)
 	{
@@ -44,10 +44,8 @@ public class SkillProgress
 	{
 		long safeXp = Math.max(0L, xp);
 		long target = goal.getTargetXp();
-		long cappedXp = Math.min(safeXp, target);
 		long remaining = Math.max(0L, target - safeXp);
-		double pct = (cappedXp * 100.0) / target;
-		return new SkillProgress(skill.getName(), goal, safeXp, target, remaining, pct);
+		return new SkillProgress(skill.getName(), goal, safeXp, target, remaining);
 	}
 
 	public static SkillProgress forOverall(Map<Skill, Integer> skillExperiences, XpGoal goal)
@@ -61,13 +59,43 @@ public class SkillProgress
 		}
 		long totalTarget = goal.getTotalTargetXp(TRACKED_SKILLS.size());
 		long remaining = Math.max(0L, totalTarget - cappedTotal);
-		double pct = totalTarget == 0L ? 0.0 : (cappedTotal * 100.0) / totalTarget;
-		return new SkillProgress("Total", goal, cappedTotal, totalTarget, remaining, pct);
+		return new SkillProgress("Total", goal, cappedTotal, totalTarget, remaining);
+	}
+
+	public static int countCompleted(Map<Skill, Integer> skillExperiences, XpGoal goal)
+	{
+		int target = goal.getTargetXp();
+		int completed = 0;
+		for (Skill skill : TRACKED_SKILLS)
+		{
+			if (skillExperiences.getOrDefault(skill, 0) >= target)
+			{
+				completed++;
+			}
+		}
+		return completed;
 	}
 
 	public boolean isComplete()
 	{
 		return remainingXp == 0L;
+	}
+
+	public int toBarValue(int scale)
+	{
+		if (scale <= 0)
+		{
+			return 0;
+		}
+		if (isComplete())
+		{
+			return scale;
+		}
+		int scaled = BigInteger.valueOf(Math.min(currentXp, targetXp))
+			.multiply(BigInteger.valueOf(scale))
+			.divide(BigInteger.valueOf(targetXp))
+			.intValue();
+		return Math.min(scale - 1, scaled);
 	}
 
 	public String formatPercent(int decimalPlaces)
